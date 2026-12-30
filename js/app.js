@@ -69,8 +69,9 @@ function vDash() {
     '<div class="grid g2" style="margin-bottom:16px">' + box('bank', icoBank, b) + box('ewallet', icoWal, e) + '</div>' +
     '<div class="card"><h3 style="margin-bottom:10px">Transaksi terbaru</h3>' + (last.length ? last.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">' + emptySvg + '<br>Belum ada transaksi.</div>') + '</div>');
 }
-function chart() {
+function chart(g) {
   const m = {}; DB.tx.filter(t => byId(t.acc).g === g).forEach(t => { const k = t.date.slice(0, 7); (m[k] = m[k] || {in:0, out:0})[t.type] += t.amount; });
+  const ks = Object.keys(m).sort().slice(-6);
   if (!ks.length) return '<div class="empty">' + emptySvg + '<br>Grafik muncul setelah Anda mencatat transaksi.</div>';
   const mx = Math.max(1, ...ks.flatMap(k => [m[k].in, m[k].out])), w = 600 / ks.length;
   const bars = ks.map((k, i) => { const x = i * w + w / 2, hi = m[k].in / mx * 140, ho = m[k].out / mx * 140;
