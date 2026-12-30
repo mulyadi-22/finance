@@ -24,7 +24,23 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); return tr
 
 const sum = (rows, t) => rows.filter(x => x.type === t).reduce((s, x) => s + x.amount, 0);
 function st(id) { const r = DB.tx.filter(t => t.acc === id), i = sum(r, 'in'), o = sum(r, 'out'), b0 = DB.init[id] || 0; return {b0, i, o, bal: b0 + i - o, cnt: r.length}; }
-function grp(g) { const list = ACC.filter(a => a.g === g).map(a => ({...a, ...st(a.id)})); return {list, bal: list.reduce((s, a) => s + a.bal, 0), i: list.reduce((s, a) => s + a.i, 0), o: list.reduce((s, a) => s + a.o, 0)}; }
+/* Bulan yang ditampilkan: '' berarti bulan berjalan. Saldo tidak direset, hanya uang masuk/keluar yang dihitung per bulan. */
+let BLN = '';
+const bulan = () => BLN || today().slice(0, 7);
+const namaBulan = k => ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][Number(k.slice(5)) - 1] + ' ' + k.slice(0, 4);
+function stBulan(id) {
+  const r = DB.tx.filter(t => t.acc === id), m = r.filter(t => t.date.slice(0, 7) === bulan());
+  const s = st(id), bal = BLN ? s.b0 + sum(r.filter(t => t.date.slice(0, 7) <= BLN), 'in') - sum(r.filter(t => t.date.slice(0, 7) <= BLN), 'out') : s.bal;
+  return {...s, bal, i: sum(m, 'in'), o: sum(m, 'out')};
+}
+function pilihBulan() {
+  const now = today().slice(0, 7);
+  const ks = [...new Set([now, ...DB.tx.map(t => t.date.slice(0, 7)).filter(k => k < now)])].sort().reverse();
+  return '<div class="card" style="margin-bottom:16px"><label for="bln">Tampilkan bulan</label><select id="bln">' +
+    ks.map(k => '<option value="' + k + '"' + (k === bulan() ? ' selected' : '') + '>' + namaBulan(k) + '</option>').join('') + '</select></div>';
+}
+document.addEventListener('change', e => { if (e.target.id === 'bln') { BLN = e.target.value === today().slice(0, 7) ? '' : e.target.value; render(); } });
+function grp(g) { const list = ACC.filter(a => a.g === g).map(a => ({...a, ...stBulan(a.id)})); return {list, bal: list.reduce((s, a) => s + a.bal, 0), i: list.reduce((s, a) => s + a.i, 0), o: list.reduce((s, a) => s + a.o, 0)}; }
 
 /* ---------- UI helpers ---------- */
 function toast(msg, bad) { const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 3500); }
@@ -35,7 +51,7 @@ const emptySvg = '<svg viewBox="0 0 90 70" fill="none" stroke="#D6B878" stroke-w
 const icoBank = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>';
 const icoWal = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/></svg>';
 
-let busy = false, F = {d:'', from:'', to:'', type:'all'}, prev = '', cur = location.hash;
+let busy = false, F = {m:'', d:'', from:'', to:'', type:'all'}, prev = '', cur = location.hash;
 
 /* ---------- layout ---------- */
 const NAV = [['dashboard','Dashboard'],['bank','Bank'],['ewallet','E-Wallet'],['history','Riwayat'],['settings','Pengaturan']];
@@ -57,7 +73,7 @@ function vLogin() {
 function vDash() {
   const b = grp('bank'), e = grp('ewallet');
   const last = DB.tx.slice().sort((a, c) => c.date.localeCompare(a.date) || c.id - a.id).slice(0, 5);
-  const box = (g, ic, x) => '<div class="card"><a href="#/' + g + '" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;margin-bottom:12px"><span class="gold">' + ic + '</span><h2 style="margin:0">' + GN[g] + '</h2></a>' +
+  const box = (g, ic, x) => '<div class="card box box-' + g + '"><a href="#/' + g + '" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;margin-bottom:12px"><span class="gold">' + ic + '</span><h2 style="margin:0">' + GN[g] + '</h2></a>' +
     '<div class="lbl">Saldo</div><div class="big gold">' + rp(x.bal) + '</div>' +
     '<div class="lbl" style="margin-top:12px">Uang masuk</div><div class="big inc">' + rp(x.i) + '</div>' +
     '<div class="lbl" style="margin-top:12px">Uang keluar</div><div class="big exp">' + rp(x.o) + '</div>' +
@@ -65,7 +81,8 @@ function vDash() {
   return shell('dashboard', 'Dashboard',
     '<div class="hero"><div><h1>FINANCE MANAGEMENT</h1><p class="sub" style="margin-bottom:6px">Kelola keuangan dengan cerdas, bangun masa depan yang lebih terencana.</p><div class="quote">Smart Finance, Better Future.</div></div>' +
     '<svg width="120" height="70" viewBox="0 0 120 70" fill="none" stroke="#D6B878" stroke-width="2.5" stroke-linecap="round" opacity=".55" aria-hidden="true"><path d="M4 62l28-22 22 12 30-34 24 8M92 18h18v16"/></svg></div>' +
-    '<div class="card" style="margin-bottom:16px;text-align:center"><div class="lbl">Total saldo (Bank + E-Wallet)</div><div class="big">' + rp(b.bal + e.bal) + '</div></div>' +
+    pilihBulan() +
+    '<div class="card total" style="margin-bottom:16px;text-align:center"><div class="lbl">Total saldo (Bank + E-Wallet)</div><div class="big">' + rp(b.bal + e.bal) + '</div></div>' +
     '<div class="grid g2" style="margin-bottom:16px">' + box('bank', icoBank, b) + box('ewallet', icoWal, e) + '</div>' +
     '<div class="card"><h3 style="margin-bottom:10px">Transaksi terbaru</h3>' + (last.length ? last.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">' + emptySvg + '<br>Belum ada transaksi.</div>') + '</div>');
 }
@@ -84,6 +101,7 @@ function vGroup(g) {
   const opts = x.list.map(a => '<option value="' + a.id + '">' + a.n + '</option>').join('');
   return shell(g, crumbs([GN[g]]),
     '<div class="hero"><div><h1>Input Data ' + GN[g] + '</h1><p class="sub" style="margin:0">Klik kartu untuk membuka riwayat transaksi akun.</p></div><a class="btn b-ghost" href="#/history" style="text-decoration:none;display:inline-grid;place-items:center">Riwayat</a></div>' +
+    pilihBulan() +
     '<div class="grid ' + (g === 'bank' ? 'g4' : 'g3') + ' acc-grid">' + cards + '</div>' +
     '<div class="grid g3" style="margin:16px 0"><div class="card"><div class="lbl">Saldo ' + GN[g] + '</div><div class="big gold">' + rp(x.bal) + '</div></div>' +
     '<div class="card"><div class="lbl">Uang masuk ' + GN[g] + '</div><div class="big inc">' + rp(x.i) + '</div></div>' +
@@ -92,7 +110,7 @@ function vGroup(g) {
     '<div><label for="amt">Uang (Rp)</label><input id="amt" inputmode="numeric" placeholder="0" autocomplete="off"><div class="err" data-e="amt"></div></div>' +
     '<div><label for="dt">Tanggal</label><input id="dt" type="date" value="' + today() + '"><div class="err" data-e="dt"></div></div>' +
     '<div><label for="note">Catatan</label><input id="note" maxlength="120" placeholder="mis. Tabungan bulanan"><div class="err" data-e="note"></div></div>' +
-    '<div><label for="img">Gambar / bukti (opsional)</label><input id="img" type="file" accept="image/*"><div class="err" data-e="img"></div></div>' +
+    '<div><label>Gambar / bukti (opsional)</label><div class="bukti"><label class="btn b-ghost" for="cam">&#128247; Ambil foto</label><label class="btn b-ghost" for="img">&#128444; Dari galeri</label></div><input class="vh" id="cam" type="file" accept="image/*" capture="environment"><input class="vh" id="img" type="file" accept="image/*"><div class="lbl" id="fname">Belum ada gambar</div><div class="err" data-e="img"></div></div>' +
     '<div><label for="acc">Pilih ' + word + '</label><select id="acc"><option value="">Pilih...</option>' + opts + '</select><div class="err" data-e="acc"></div></div></div>' +
     '<div class="btns"><button type="button" class="btn b-in" data-act="save" data-k="in">Uang Masuk</button><button type="button" class="btn b-out" data-act="save" data-k="out">Uang Keluar</button></div></form>');
 }
@@ -101,7 +119,7 @@ function vPick() {
   return shell('history', crumbs(['Riwayat']), '<h1>Riwayat Transaksi</h1><p class="sub">Pilih rekening atau dompet digital.</p>' + c('bank') + c('ewallet'));
 }
 function filtered(id, dateOnly) {
-  return DB.tx.filter(t => t.acc === id && (F.d ? t.date === F.d : (!F.from || t.date >= F.from) && (!F.to || t.date <= F.to)) && (dateOnly || F.type === 'all' || t.type === F.type))
+  return DB.tx.filter(t => t.acc === id && (!F.m || t.date.startsWith(F.m)) && (F.d ? t.date === F.d : (!F.from || t.date >= F.from) && (!F.to || t.date <= F.to)) && (dateOnly || F.type === 'all' || t.type === F.type))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
 }
 function tbl(id) {
@@ -118,7 +136,7 @@ function vHist(id) {
     '<div class="hero"><h1>RIWAYAT TRANSAKSI ' + a.n.toUpperCase() + '</h1><button class="btn b-ghost" data-act="back">Kembali</button></div>' +
     '<div class="grid g3" style="margin-bottom:16px"><div class="card"><div class="lbl">Saldo ' + a.n + '</div><div class="big gold">' + rp(s.bal) + '</div></div><div class="card"><div class="lbl">Total uang masuk</div><div class="big inc">' + rp(s.i) + '</div></div><div class="card"><div class="lbl">Total uang keluar</div><div class="big exp">' + rp(s.o) + '</div></div></div>' +
     '<div class="hist"><aside class="card"><h3>' + a.n + '</h3><div class="big gold" style="margin-bottom:14px">' + rp(s.bal) + '</div>' +
-    '<label for="fd">Tanggal tertentu</label><input id="fd" type="date"><label for="ff" style="margin-top:10px">Dari tanggal</label><input id="ff" type="date"><label for="ft" style="margin-top:10px">Sampai tanggal</label><input id="ft" type="date">' +
+    '<label for="fm">Bulan</label><select id="fm"><option value="">Semua bulan</option>' + [...new Set([today().slice(0, 7), ...DB.tx.filter(t => t.acc === id).map(t => t.date.slice(0, 7))])].sort().reverse().map(k => '<option value="' + k + '">' + namaBulan(k) + '</option>').join('') + '</select><label for="fd" style="margin-top:10px">Tanggal tertentu</label><input id="fd" type="date"><label for="ff" style="margin-top:10px">Dari tanggal</label><input id="ff" type="date"><label for="ft" style="margin-top:10px">Sampai tanggal</label><input id="ft" type="date">' +
     '<label for="fy" style="margin-top:10px">Jenis</label><select id="fy"><option value="all">Semua</option><option value="in">Uang masuk</option><option value="out">Uang keluar</option></select><div class="err" id="ferr"></div>' +
     '<button class="btn b-gold" style="width:100%;margin-top:8px" data-act="pdf">Unduh PDF</button><button class="btn b-ghost" style="width:100%;margin-top:8px" data-act="reset-f">Reset filter</button></aside>' +
     '<section class="card tw" id="hbody">' + tbl(id) + '</section></div>');
@@ -172,7 +190,7 @@ function render() {
   else h = vDash();
   app.innerHTML = h; document.title = 'Finance Management'; if (r === 'settings') initLogo();
 }
-addEventListener('hashchange', () => { prev = cur; cur = location.hash; F = {d:'', from:'', to:'', type:'all'}; closeM(); render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { prev = cur; cur = location.hash; F = {m:'', d:'', from:'', to:'', type:'all'}; closeM(); render(); scrollTo(0, 0); });
 
 /* ---------- actions ---------- */
 const shrink = f => new Promise((ok, no) => {
@@ -185,7 +203,7 @@ const shrink = f => new Promise((ok, no) => {
 function errs(root, o) { root.querySelectorAll('[data-e]').forEach(e => { e.textContent = o[e.dataset.e] || ''; }); return Object.keys(o).length === 0; }
 
 async function submitTx(k) {
-  if (busy) return; const f = $('#tf'), g = f.dataset.g, amount = num($('#amt').value), date = $('#dt').value, note = $('#note').value.trim(), acc = $('#acc').value, file = $('#img').files[0], o = {};
+  if (busy) return; const f = $('#tf'), g = f.dataset.g, amount = num($('#amt').value), date = $('#dt').value, note = $('#note').value.trim(), acc = $('#acc').value, file = $('#cam').files[0] || $('#img').files[0], o = {};
   if (!amount) o.amt = 'Masukkan jumlah uang lebih dari 0.'; else if (amount > 1e13) o.amt = 'Jumlah terlalu besar.';
   if (!date || isNaN(new Date(date))) o.dt = 'Pilih tanggal transaksi.';
   if (!note) o.note = 'Catatan wajib diisi.';
@@ -207,7 +225,7 @@ function pdf(id) {
   if (!J) { toast('Pustaka PDF memerlukan koneksi internet. Membuka dialog cetak.', 1); return print(); }
   const rows = filtered(id).slice().reverse(), ro = filtered(id, true), ps = F.d || F.from, b0 = DB.init[id] || 0;
   const bef = ps ? DB.tx.filter(t => t.acc === id && t.date < ps) : [], start = b0 + sum(bef, 'in') - sum(bef, 'out'), I = sum(ro, 'in'), O = sum(ro, 'out');
-  const per = F.d ? dmy(F.d) : (F.from || F.to) ? (F.from ? dmy(F.from) : 'awal') + ' s/d ' + (F.to ? dmy(F.to) : 'sekarang') : 'Semua periode';
+  const per = (F.m ? namaBulan(F.m) + ' - ' : '') + (F.d ? dmy(F.d) : (F.from || F.to) ? (F.from ? dmy(F.from) : 'awal') + ' s/d ' + (F.to ? dmy(F.to) : 'sekarang') : F.m ? 'satu bulan' : 'Semua periode');
   const doc = new J.jsPDF({unit:'pt', format:'a4'});
   doc.setFillColor(32, 36, 43); doc.rect(0, 0, 595, 90, 'F'); doc.setTextColor(214, 184, 120); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('FINANCE MANAGEMENT', 40, 42);
   doc.setFontSize(11); doc.setTextColor(244, 242, 237); doc.text('Laporan Riwayat Transaksi ' + a.n, 40, 64);
@@ -254,7 +272,7 @@ const acts = {
   pw: el => { const p = $('#p'), s = p.type === 'password'; p.type = s ? 'text' : 'password'; el.textContent = s ? 'Sembunyikan' : 'Tampilkan'; },
   back: () => { const g = byId(cur.split('/')[2]).g; location.hash = prev && !/login|logout/.test(prev) ? prev : '#/' + g; },
   pdf: () => pdf(cur.split('/')[2]),
-  'reset-f': () => { F = {d:'', from:'', to:'', type:'all'}; render(); },
+  'reset-f': () => { F = {m:'', d:'', from:'', to:'', type:'all'}; render(); },
   close: closeM,
   zoom: el => el.classList.toggle('zoom'),
   rcp: el => { const t = DB.tx.find(x => x.id == el.dataset.id); modal('<h3 style="margin-bottom:6px">Bukti transaksi</h3><p class="lbl" style="margin-bottom:10px">' + esc(t.note) + ' - ' + rp(t.amount) + '. Klik gambar untuk memperbesar.</p><div style="overflow:auto"><img src="' + t.img + '" alt="Bukti transaksi" data-act="zoom"></div><div class="btns" style="margin-top:14px"><button class="btn b-gold" data-act="close">Tutup</button></div>'); },
@@ -277,8 +295,8 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset && t.dataset.lg) { LG[t.dataset.lg] = t.value; drawLogo(); }
   if (t.id === 'amt' || t.id === 'e_a' || t.dataset.init) fmtIn(t);
-  if (['fd', 'ff', 'ft', 'fy'].includes(t.id)) {
-    F = {d: $('#fd').value, from: $('#ff').value, to: $('#ft').value, type: $('#fy').value};
+  if (['fm', 'fd', 'ff', 'ft', 'fy'].includes(t.id)) {
+    F = {m: $('#fm').value, d: $('#fd').value, from: $('#ff').value, to: $('#ft').value, type: $('#fy').value};
     $('#ferr').textContent = !F.d && F.from && F.to && F.from > F.to ? 'Tanggal awal tidak boleh setelah tanggal akhir.' : F.d && (F.from || F.to) ? 'Tanggal tertentu dipakai; rentang diabaikan.' : '';
     $('#hbody').innerHTML = tbl(cur.split('/')[2]);
   }
@@ -290,6 +308,12 @@ document.addEventListener('change', e => {
   const u = URL.createObjectURL(f), im = new Image();
   im.onload = () => { LG.im = im; drawLogo(); };
   im.onerror = () => { er.textContent = 'Gambar tidak dapat dibaca.'; URL.revokeObjectURL(u); }; im.src = u;
+});
+document.addEventListener('change', e => {
+  const id = e.target.id; if (id !== 'cam' && id !== 'img') return;
+  const f = e.target.files[0]; if (f) $(id === 'cam' ? '#img' : '#cam').value = '';
+  const any = $('#cam').files[0] || $('#img').files[0];
+  $('#fname').textContent = any ? 'Terpilih: ' + any.name : 'Belum ada gambar';
 });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'lf') return; e.preventDefault();
