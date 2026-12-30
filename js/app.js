@@ -55,21 +55,22 @@ function vLogin() {
     '<button class="btn b-gold" style="width:100%;margin-top:10px">Masuk</button></form><p class="foot" style="margin-top:20px">Smart Finance, Better Future.</p></div></div>';
 }
 function vDash() {
-  const b = grp('bank'), e = grp('ewallet'), I = b.i + e.i, O = b.o + e.o;
+  const b = grp('bank'), e = grp('ewallet');
   const last = DB.tx.slice().sort((a, c) => c.date.localeCompare(a.date) || c.id - a.id).slice(0, 5);
-  const navCard = (g, ic, x) => '<a class="card nav-card" href="#/' + g + '"><div class="ico">' + ic + '</div><h2>' + (g === 'bank' ? 'BANK' : 'E-WALLET') + '</h2><div class="lbl">' + x.list.length + (g === 'bank' ? ' rekening' : ' akun') + '</div><div class="big gold">' + rp(x.bal) + '</div></a>';
+  const box = (g, ic, x) => '<div class="card"><a href="#/' + g + '" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;margin-bottom:12px"><span class="gold">' + ic + '</span><h2 style="margin:0">' + GN[g] + '</h2></a>' +
+    '<div class="lbl">Saldo</div><div class="big gold">' + rp(x.bal) + '</div>' +
+    '<div class="lbl" style="margin-top:12px">Uang masuk</div><div class="big inc">' + rp(x.i) + '</div>' +
+    '<div class="lbl" style="margin-top:12px">Uang keluar</div><div class="big exp">' + rp(x.o) + '</div>' +
+    '<div style="margin-top:16px">' + chart(g) + '</div></div>';
   return shell('dashboard', 'Dashboard',
     '<div class="hero"><div><h1>FINANCE MANAGEMENT</h1><p class="sub" style="margin-bottom:6px">Kelola keuangan dengan cerdas, bangun masa depan yang lebih terencana.</p><div class="quote">Smart Finance, Better Future.</div></div>' +
     '<svg width="120" height="70" viewBox="0 0 120 70" fill="none" stroke="#D6B878" stroke-width="2.5" stroke-linecap="round" opacity=".55" aria-hidden="true"><path d="M4 62l28-22 22 12 30-34 24 8M92 18h18v16"/></svg></div>' +
-    '<div class="grid g2" style="margin-bottom:16px">' + navCard('bank', icoBank, b) + navCard('ewallet', icoWal, e) + '</div>' +
-    '<div class="grid g3" style="margin-bottom:16px"><div class="card"><div class="lbl">Total saldo</div><div class="big">' + rp(b.bal + e.bal) + '</div></div>' +
-    '<div class="card"><div class="lbl">Total uang masuk</div><div class="big inc">' + rp(I) + '</div></div><div class="card"><div class="lbl">Total uang keluar</div><div class="big exp">' + rp(O) + '</div></div></div>' +
-    '<div class="grid g2"><div class="card"><h3 style="margin-bottom:10px">Pertumbuhan 6 bulan terakhir</h3>' + chart() + '</div>' +
-    '<div class="card"><h3 style="margin-bottom:10px">Transaksi terbaru</h3>' + (last.length ? last.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">' + emptySvg + '<br>Belum ada transaksi.</div>') + '</div></div>');
+    '<div class="card" style="margin-bottom:16px;text-align:center"><div class="lbl">Total saldo (Bank + E-Wallet)</div><div class="big">' + rp(b.bal + e.bal) + '</div></div>' +
+    '<div class="grid g2" style="margin-bottom:16px">' + box('bank', icoBank, b) + box('ewallet', icoWal, e) + '</div>' +
+    '<div class="card"><h3 style="margin-bottom:10px">Transaksi terbaru</h3>' + (last.length ? last.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">' + emptySvg + '<br>Belum ada transaksi.</div>') + '</div>');
 }
 function chart() {
-  const m = {}; DB.tx.forEach(t => { const k = t.date.slice(0, 7); (m[k] = m[k] || {in:0, out:0})[t.type] += t.amount; });
-  const ks = Object.keys(m).sort().slice(-6);
+  const m = {}; DB.tx.filter(t => byId(t.acc).g === g).forEach(t => { const k = t.date.slice(0, 7); (m[k] = m[k] || {in:0, out:0})[t.type] += t.amount; });
   if (!ks.length) return '<div class="empty">' + emptySvg + '<br>Grafik muncul setelah Anda mencatat transaksi.</div>';
   const mx = Math.max(1, ...ks.flatMap(k => [m[k].in, m[k].out])), w = 600 / ks.length;
   const bars = ks.map((k, i) => { const x = i * w + w / 2, hi = m[k].in / mx * 140, ho = m[k].out / mx * 140;
@@ -83,7 +84,9 @@ function vGroup(g) {
   return shell(g, crumbs([GN[g]]),
     '<div class="hero"><div><h1>Input Data ' + GN[g] + '</h1><p class="sub" style="margin:0">Klik kartu untuk membuka riwayat transaksi akun.</p></div><a class="btn b-ghost" href="#/history" style="text-decoration:none;display:inline-grid;place-items:center">Riwayat</a></div>' +
     '<div class="grid ' + (g === 'bank' ? 'g4' : 'g3') + ' acc-grid">' + cards + '</div>' +
-    '<div class="card" style="margin:16px 0;text-align:center"><span class="lbl">Jumlah total ' + GN[g] + ': </span><b class="gold" style="font-size:20px">' + rp(x.bal) + '</b></div>' +
+    '<div class="grid g3" style="margin:16px 0"><div class="card"><div class="lbl">Saldo ' + GN[g] + '</div><div class="big gold">' + rp(x.bal) + '</div></div>' +
+    '<div class="card"><div class="lbl">Uang masuk ' + GN[g] + '</div><div class="big inc">' + rp(x.i) + '</div></div>' +
+    '<div class="card"><div class="lbl">Uang keluar ' + GN[g] + '</div><div class="big exp">' + rp(x.o) + '</div></div></div>' +
     '<form id="tf" class="card" novalidate data-g="' + g + '"><div class="grid g2">' +
     '<div><label for="amt">Uang (Rp)</label><input id="amt" inputmode="numeric" placeholder="0" autocomplete="off"><div class="err" data-e="amt"></div></div>' +
     '<div><label for="dt">Tanggal</label><input id="dt" type="date" value="' + today() + '"><div class="err" data-e="dt"></div></div>' +
