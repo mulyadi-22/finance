@@ -70,7 +70,7 @@ function vLogin() {
   return '<div class="login"><div class="card"><h1 style="font-size:26px">' + esc(nama().toUpperCase()) + '</h1>' + logo() +
     '<form id="lf" novalidate><label for="u">Username</label><input id="u" autocomplete="username"><div class="err" data-e="u"></div>' +
     '<label for="p" style="margin-top:8px">Password</label><div class="pw"><input id="p" type="password" autocomplete="current-password"><button type="button" data-act="pw">Tampilkan</button></div><div class="err" data-e="p"></div>' +
-    '<button class="btn b-gold" style="width:100%;margin-top:10px">Masuk</button></form><p class="lbl" style="margin-top:12px;text-align:center">Akun demo: <b>' + DEMO.user + '</b> / <b>' + DEMO.pass + '</b></p><p class="foot" style="margin-top:20px">Smart Finance, Better Future.</p></div></div>';
+    '<button class="btn b-gold" style="width:100%;margin-top:10px">Masuk</button></form><p class="foot" style="margin-top:20px">Smart Finance, Better Future.</p></div></div>';
 }
 function vDash() {
   const b = grp('bank'), e = grp('ewallet');
