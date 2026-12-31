@@ -70,7 +70,7 @@ function vLogin() {
   return '<div class="login"><div class="card"><h1 style="font-size:26px">' + esc(nama().toUpperCase()) + '</h1>' + logo() +
     '<form id="lf" novalidate><label for="u">Username</label><input id="u" autocomplete="username"><div class="err" data-e="u"></div>' +
     '<label for="p" style="margin-top:8px">Password</label><div class="pw"><input id="p" type="password" autocomplete="current-password"><button type="button" data-act="pw">Tampilkan</button></div><div class="err" data-e="p"></div>' +
-    '<button class="btn b-gold" style="width:100%;margin-top:10px">Masuk</button></form><p class="foot" style="margin-top:20px">Smart Finance, Better Future.</p></div></div>';
+    '<button class="btn b-gold" style="width:100%;margin-top:10px">Masuk</button></form><p class="lbl" style="margin-top:12px;text-align:center">Akun demo: <b>' + DEMO.user + '</b> / <b>' + DEMO.pass + '</b></p><p class="foot" style="margin-top:20px">Smart Finance, Better Future.</p></div></div>';
 }
 function vDash() {
   const b = grp('bank'), e = grp('ewallet');
@@ -90,13 +90,14 @@ function vDash() {
     '<div class="card"><h3 style="margin-bottom:10px">Transaksi terbaru</h3>' + (last.length ? last.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">' + emptySvg + '<br>Belum ada transaksi.</div>') + '</div>');
 }
 function chart(g) {
-  const m = {}; DB.tx.filter(t => byId(t.acc).g === g).forEach(t => { const k = t.date.slice(0, 7); (m[k] = m[k] || {in:0, out:0})[t.type] += t.amount; });
-  const ks = Object.keys(m).sort().slice(-6);
-  if (!ks.length) return '<div class="empty">' + emptySvg + '<br>Grafik muncul setelah Anda mencatat transaksi.</div>';
-  const mx = Math.max(1, ...ks.flatMap(k => [m[k].in, m[k].out])), w = 600 / ks.length;
-  const bars = ks.map((k, i) => { const x = i * w + w / 2, hi = m[k].in / mx * 140, ho = m[k].out / mx * 140;
-    return '<rect x="' + (x - 24) + '" y="' + (160 - hi) + '" width="22" height="' + hi + '" rx="4" fill="#55B98A"/><rect x="' + (x + 2) + '" y="' + (160 - ho) + '" width="22" height="' + ho + '" rx="4" fill="#D87878"/><text x="' + x + '" y="184" fill="#A7ADB5" font-size="13" text-anchor="middle">' + k.slice(5) + '/' + k.slice(2, 4) + '</text>'; }).join('');
-  return '<svg viewBox="0 0 600 195" width="100%" role="img" aria-label="Grafik uang masuk dan keluar per bulan">' + bars + '</svg><div class="lbl"><span class="inc">&#9632;</span> Masuk &nbsp; <span class="exp">&#9632;</span> Keluar</div>';
+  const k = bulan(), m = [1, 8, 15, 22].map(() => ({in: 0, out: 0}));
+  const rows = DB.tx.filter(t => byId(t.acc).g === g && t.date.startsWith(k));
+  rows.forEach(t => { m[Math.min(3, Math.floor((Number(t.date.slice(8)) - 1) / 7))][t.type] += t.amount; });
+  if (!rows.length) return '<div class="empty">' + emptySvg + '<br>Belum ada transaksi di ' + namaBulan(k) + '.</div>';
+  const mx = Math.max(1, ...m.flatMap(v => [v.in, v.out]));
+  const bars = m.map((v, i) => { const x = i * 150 + 75, hi = v.in / mx * 140, ho = v.out / mx * 140;
+    return '<rect x="' + (x - 24) + '" y="' + (160 - hi) + '" width="22" height="' + hi + '" rx="4" fill="#55B98A"/><rect x="' + (x + 2) + '" y="' + (160 - ho) + '" width="22" height="' + ho + '" rx="4" fill="#D87878"/><text x="' + x + '" y="184" fill="#A7ADB5" font-size="13" text-anchor="middle">' + ['1-7', '8-14', '15-21', '22-akhir'][i] + '</text>'; }).join('');
+  return '<div class="lbl">' + namaBulan(k) + ', per minggu</div><svg viewBox="0 0 600 195" width="100%" role="img" aria-label="Grafik uang masuk dan keluar per minggu">' + bars + '</svg><div class="lbl"><span class="inc">&#9632;</span> Masuk &nbsp; <span class="exp">&#9632;</span> Keluar</div>';
 }
 function vGroup(g) {
   const x = grp(g), word = g === 'bank' ? 'bank' : g === 'ewallet' ? 'e-wallet' : 'tabungan';
@@ -110,6 +111,7 @@ function vGroup(g) {
       pilihBulan() +
       '<div class="card total" style="margin-bottom:16px;text-align:center"><div class="lbl">Jumlah keseluruhan</div><div class="big">' + rp(x.bal) + '</div></div>' +
       '<div class="grid g4 acc-grid" style="margin-bottom:16px">' + cards + '</div>' +
+      '<div class="card" style="margin-bottom:16px"><h3>Grafik tabungan</h3>' + chart(g) + '</div>' +
       formTx(g, 'dana', opts) +
       '<div class="card" style="margin-top:16px"><h3 style="margin-bottom:10px">Riwayat tabungan - ' + namaBulan(bulan()) + '</h3>' + (rows.length ? rows.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">Belum ada transaksi tabungan di bulan ini.</div>') + '</div>');
   }

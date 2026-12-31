@@ -251,3 +251,10 @@ main:has(.box-bank)>.card:not(:has(select)),main:has(.box-bank) .grid>.card{anim
 main:has(.box-bank) .box-ewallet{animation-delay:-2s}
 main:has(.box-bank)>.box-tabungan{animation-delay:-1s}
 }
+
+/* ===== Meteor jatuh ===== */
+.meteor,.percik{position:fixed;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;pointer-events:none;z-index:30}
+.meteor{background:#FFF3D0;box-shadow:0 0 12px 4px #E8CF94}
+.meteor::after{content:"";position:absolute;left:4px;top:3px;width:70px;height:2px;background:linear-gradient(90deg,#E8CF94,transparent);transform-origin:left center;transform:rotate(-45deg)}
+.percik{width:5px;height:5px;background:#F5B82E;box-shadow:0 0 6px 2px rgba(245,184,46,.7)}
+@media print{.meteor,.percik{display:none}}
