@@ -206,3 +206,48 @@ a[href="#/history/shopeepay"].acc{--a:#EE5A3A}
 
 /* filter bulan riwayat di HP */
 @media(max-width:720px){.hist aside label[for=fm],.hist aside #fm{grid-row:auto}.hist aside label[for=fd],.hist aside #fd,.hist aside label[for=ff],.hist aside #ff,.hist aside label[for=ft],.hist aside #ft,.hist aside label[for=fy],.hist aside #fy,.hist aside #ferr,.hist aside [data-act]{grid-row:auto}}
+
+.box-tabungan{border-top:4px solid #F5B82E}
+.box-tabungan .big{color:#F5B82E}
+
+/* ===== Animasi (hanya tambahan, aturan lain tidak diubah) ===== */
+@media(prefers-reduced-motion:no-preference){
+main>*{animation:fm-naik .6s ease backwards}
+main>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4){animation-delay:.16s}main>*:nth-child(5){animation-delay:.24s}main>*:nth-child(n+6){animation-delay:.32s}
+.card.total{background-size:220% 220%;animation:fm-naik .6s ease backwards,fm-kilau 6s ease-in-out infinite alternate}
+a.acc{animation:fm-ayun 4s ease-in-out infinite}
+a.acc:nth-child(even){animation-delay:-2s}
+.logo{animation:fm-ayun 3.5s ease-in-out infinite}
+}
+@keyframes fm-naik{from{opacity:0;translate:0 18px}}
+@keyframes fm-kilau{from{background-position:0 50%}to{background-position:100% 50%}}
+@keyframes fm-ayun{50%{translate:0 -5px}}
+
+/* ===== Kata semangat & bebek pengawas ===== */
+.semangat{margin-bottom:16px;border-left:5px solid var(--inc)}
+.bebek{position:fixed;right:16px;bottom:16px;z-index:35;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit}
+.bebek .badan{display:block;font-size:52px;line-height:1}
+.bebek .balon{position:absolute;right:0;bottom:62px;width:max-content;max-width:200px;background:#F4F2ED;color:#20242B;padding:8px 12px;border-radius:14px 14px 2px 14px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .3s}
+.bebek.bicara .balon{opacity:1}
+@media(max-width:720px){.bebek{bottom:calc(84px + env(safe-area-inset-bottom));right:8px}.bebek .badan{font-size:40px}.bebek .balon{bottom:48px}}
+@media(prefers-reduced-motion:no-preference){.bebek.masuk{animation:bebek-datang 1.4s ease-out}.bebek.masuk .badan{animation:bebek-goyang .35s ease-in-out 4}}
+@keyframes bebek-datang{from{translate:-60vw 0}}
+@keyframes bebek-goyang{25%{rotate:-10deg}75%{rotate:10deg}}
+@media print{.bebek{display:none}}
+
+/* pesan menabung mengambang */
+.card.semangat{box-shadow:0 18px 30px rgba(0,0,0,.45),0 0 18px rgba(85,185,138,.25)}
+@media(prefers-reduced-motion:no-preference){main>.card.semangat{animation:fm-apung 3.5s ease-in-out infinite}}
+@keyframes fm-apung{0%,100%{translate:0 0}50%{translate:0 -10px}}
+
+/* pesan tanpa kotak */
+.card.semangat,.card.semangat:hover,.card.semangat:active{background:none;border:0;box-shadow:none;text-align:center;font-size:20px;color:var(--gold);text-shadow:0 8px 14px rgba(0,0,0,.6)}
+
+/* pesan menabung kecil */
+.card.semangat,.card.semangat:hover,.card.semangat:active{font-size:13px;padding:4px 0;margin-bottom:10px}
+/* kotak di Dashboard utama mengambang */
+@media(prefers-reduced-motion:no-preference){
+main:has(.box-bank)>.card:not(:has(select)),main:has(.box-bank) .grid>.card{animation:fm-apung 4s ease-in-out infinite}
+main:has(.box-bank) .box-ewallet{animation-delay:-2s}
+main:has(.box-bank)>.box-tabungan{animation-delay:-1s}
+}

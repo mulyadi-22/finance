@@ -7,9 +7,9 @@ const KEY = 'fm_v1', SES = 'fm_session', LK = 'fm_logo';
 let LOGO = (() => { try { return localStorage.getItem(LK) || ''; } catch (e) { return ''; } })() || LOGO_SRC; // logo tersimpan di perangkat ini
 let LG = {mode:'make', im:null, text:'FM', shape:'circle', bg:'#D6B878', fg:'#20242B', font:'Fraunces'};
 const ACC = [
-  {id:'bsi',n:'BSI',g:'bank'},{id:'aceh',n:'Bank Aceh',g:'bank'},{id:'seabank',n:'SeaBank',g:'bank'},{id:'jago',n:'Bank Jago',g:'bank'},
+  {id:'bsi',n:'BSI',g:'bank'},{id:'aceh',n:'Bank Aceh',g:'bank'},{id:'seabank',n:'SeaBank',g:'bank'},{id:'jago',n:'Dana Tabungan',g:'tabungan'},{id:'darurat',n:'Dana Darurat',g:'tabungan'},{id:'bulanan',n:'Pendapatan Bulanan',g:'tabungan'},{id:'healing',n:'Dana Shopping / Healing',g:'tabungan'},
   {id:'dana',n:'DANA',g:'ewallet'},{id:'gopay',n:'GoPay',g:'ewallet'},{id:'shopeepay',n:'ShopeePay',g:'ewallet'}];
-const GN = {bank:'Bank', ewallet:'E-Wallet'};
+const GN = {bank:'Bank', ewallet:'E-Wallet', tabungan:'Tabungan'};
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const byId = id => ACC.find(a => a.id === id);
@@ -24,6 +24,8 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); return tr
 
 const sum = (rows, t) => rows.filter(x => x.type === t).reduce((s, x) => s + x.amount, 0);
 function st(id) { const r = DB.tx.filter(t => t.acc === id), i = sum(r, 'in'), o = sum(r, 'out'), b0 = DB.init[id] || 0; return {b0, i, o, bal: b0 + i - o, cnt: r.length}; }
+const NK = 'fm_nama';
+const nama = () => { try { return localStorage.getItem(NK) || 'Finance Management'; } catch (e) { return 'Finance Management'; } };
 /* Bulan yang ditampilkan: '' berarti bulan berjalan. Saldo tidak direset, hanya uang masuk/keluar yang dihitung per bulan. */
 let BLN = '';
 const bulan = () => BLN || today().slice(0, 7);
@@ -54,35 +56,36 @@ const icoWal = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stro
 let busy = false, F = {m:'', d:'', from:'', to:'', type:'all'}, prev = '', cur = location.hash;
 
 /* ---------- layout ---------- */
-const NAV = [['dashboard','Dashboard'],['bank','Bank'],['ewallet','E-Wallet'],['history','Riwayat'],['settings','Pengaturan']];
+const NAV = [['dashboard','Dashboard'],['bank','Bank'],['ewallet','E-Wallet'],['tabungan','Tabungan'],['history','Riwayat'],['settings','Pengaturan']];
 function shell(active, crumb, body) {
   const links = NAV.map(([k, l]) => '<a href="#/' + k + '" class="' + (active === k ? 'on' : '') + '">' + l + '</a>').join('');
-  return '<div class="shell"><nav class="side" aria-label="Navigasi utama"><div class="brand">' + logo() + 'Finance Management</div>' + links +
-    '<span class="sp"></span><a href="#/logout">Keluar</a></nav><main><header class="mbar">' + logo() + '<span>Finance Management</span></header><div class="crumb">' + crumb + '</div>' + body +
+  return '<div class="shell"><nav class="side" aria-label="Navigasi utama"><div class="brand">' + logo() + esc(nama()) + '</div>' + links +
+    '<span class="sp"></span><a href="#/logout">Keluar</a></nav><main><header class="mbar">' + logo() + '<span>' + esc(nama()) + '</span></header><div class="crumb">' + crumb + '</div>' + body +
     '<p class="foot">Smart Finance, Better Future.</p></main><nav class="tabs" aria-label="Navigasi">' + links + '<a href="#/logout">Keluar</a></nav></div>';
 }
 const crumbs = a => ['<a href="#/dashboard">Dashboard</a>'].concat(a).join(' / ');
 
 /* ---------- views ---------- */
 function vLogin() {
-  return '<div class="login"><div class="card"><h1 style="font-size:26px">FINANCE MANAGEMENT</h1>' + logo() +
+  return '<div class="login"><div class="card"><h1 style="font-size:26px">' + esc(nama().toUpperCase()) + '</h1>' + logo() +
     '<form id="lf" novalidate><label for="u">Username</label><input id="u" autocomplete="username"><div class="err" data-e="u"></div>' +
     '<label for="p" style="margin-top:8px">Password</label><div class="pw"><input id="p" type="password" autocomplete="current-password"><button type="button" data-act="pw">Tampilkan</button></div><div class="err" data-e="p"></div>' +
     '<button class="btn b-gold" style="width:100%;margin-top:10px">Masuk</button></form><p class="foot" style="margin-top:20px">Smart Finance, Better Future.</p></div></div>';
 }
 function vDash() {
   const b = grp('bank'), e = grp('ewallet');
-  const last = DB.tx.slice().sort((a, c) => c.date.localeCompare(a.date) || c.id - a.id).slice(0, 5);
+  const last = DB.tx.filter(t => byId(t.acc).g !== 'tabungan').sort((a, c) => c.date.localeCompare(a.date) || c.id - a.id).slice(0, 5);
   const box = (g, ic, x) => '<div class="card box box-' + g + '"><a href="#/' + g + '" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;margin-bottom:12px"><span class="gold">' + ic + '</span><h2 style="margin:0">' + GN[g] + '</h2></a>' +
     '<div class="lbl">Saldo</div><div class="big gold">' + rp(x.bal) + '</div>' +
     '<div class="lbl" style="margin-top:12px">Uang masuk</div><div class="big inc">' + rp(x.i) + '</div>' +
     '<div class="lbl" style="margin-top:12px">Uang keluar</div><div class="big exp">' + rp(x.o) + '</div>' +
     '<div style="margin-top:16px">' + chart(g) + '</div></div>';
   return shell('dashboard', 'Dashboard',
-    '<div class="hero"><div><h1>FINANCE MANAGEMENT</h1><p class="sub" style="margin-bottom:6px">Kelola keuangan dengan cerdas, bangun masa depan yang lebih terencana.</p><div class="quote">Smart Finance, Better Future.</div></div>' +
+    '<div class="hero"><div><h1>' + esc(nama().toUpperCase()) + '</h1><p class="sub" style="margin-bottom:6px">Kelola keuangan dengan cerdas, bangun masa depan yang lebih terencana.</p><div class="quote">Smart Finance, Better Future.</div></div>' +
     '<svg width="120" height="70" viewBox="0 0 120 70" fill="none" stroke="#D6B878" stroke-width="2.5" stroke-linecap="round" opacity=".55" aria-hidden="true"><path d="M4 62l28-22 22 12 30-34 24 8M92 18h18v16"/></svg></div>' +
     pilihBulan() +
     '<div class="card total" style="margin-bottom:16px;text-align:center"><div class="lbl">Total saldo (Bank + E-Wallet)</div><div class="big">' + rp(b.bal + e.bal) + '</div></div>' +
+    '<a class="card box-tabungan" href="#/tabungan" style="display:block;margin-bottom:16px;color:inherit;text-decoration:none"><div class="lbl">Tabungan (Bank Jago), terpisah dari total saldo</div><div class="big">' + rp(grp('tabungan').bal) + '</div></a>' +
     '<div class="grid g2" style="margin-bottom:16px">' + box('bank', icoBank, b) + box('ewallet', icoWal, e) + '</div>' +
     '<div class="card"><h3 style="margin-bottom:10px">Transaksi terbaru</h3>' + (last.length ? last.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">' + emptySvg + '<br>Belum ada transaksi.</div>') + '</div>');
 }
@@ -96,23 +99,38 @@ function chart(g) {
   return '<svg viewBox="0 0 600 195" width="100%" role="img" aria-label="Grafik uang masuk dan keluar per bulan">' + bars + '</svg><div class="lbl"><span class="inc">&#9632;</span> Masuk &nbsp; <span class="exp">&#9632;</span> Keluar</div>';
 }
 function vGroup(g) {
-  const x = grp(g), word = g === 'bank' ? 'bank' : 'e-wallet';
+  const x = grp(g), word = g === 'bank' ? 'bank' : g === 'ewallet' ? 'e-wallet' : 'tabungan';
   const cards = x.list.map(a => '<a class="card acc" href="#/history/' + a.id + '" aria-label="Buka riwayat ' + a.n + '"><h3>' + a.n + '</h3><div class="big">' + rp(a.bal) + '</div><div class="row"><span class="lbl">Masuk</span><span class="inc">' + rp(a.i) + '</span></div><div class="row"><span class="lbl">Keluar</span><span class="exp">' + rp(a.o) + '</span></div><div class="more">Lihat riwayat</div></a>').join('');
-  const opts = x.list.map(a => '<option value="' + a.id + '">' + a.n + '</option>').join('');
+  const opts = x.list.map(a => '<option value="' + a.id + '"' + (x.list.length === 1 ? ' selected' : '') + '>' + a.n + '</option>').join('');
+  if (g === 'tabungan') {
+    const rows = DB.tx.filter(t => byId(t.acc).g === g && t.date.startsWith(bulan())).sort((a, c) => c.date.localeCompare(a.date) || c.id - a.id);
+    return shell(g, crumbs(['Tabungan']),
+      '<h1>Tabungan Bank Jago</h1><p class="sub">Terpisah dari Bank dan E-Wallet.</p>' +
+      '<div class="card semangat">Rajin menabung, hemat pengeluaran.</div>' +
+      pilihBulan() +
+      '<div class="card total" style="margin-bottom:16px;text-align:center"><div class="lbl">Jumlah keseluruhan</div><div class="big">' + rp(x.bal) + '</div></div>' +
+      '<div class="grid g4 acc-grid" style="margin-bottom:16px">' + cards + '</div>' +
+      formTx(g, 'dana', opts) +
+      '<div class="card" style="margin-top:16px"><h3 style="margin-bottom:10px">Riwayat tabungan - ' + namaBulan(bulan()) + '</h3>' + (rows.length ? rows.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">Belum ada transaksi tabungan di bulan ini.</div>') + '</div>');
+  }
   return shell(g, crumbs([GN[g]]),
-    '<div class="hero"><div><h1>Input Data ' + GN[g] + '</h1><p class="sub" style="margin:0">Klik kartu untuk membuka riwayat transaksi akun.</p></div><a class="btn b-ghost" href="#/history" style="text-decoration:none;display:inline-grid;place-items:center">Riwayat</a></div>' +
+    '<div class="hero"><div><h1>Data ' + GN[g] + '</h1><p class="sub" style="margin:0">Klik kartu untuk membuka riwayat transaksi akun.</p></div><a class="btn b-ghost" href="#/history" style="text-decoration:none;display:inline-grid;place-items:center">Riwayat</a></div>' +
+    '<div class="card semangat">Rajin menabung, hemat pengeluaran.</div>' +
     pilihBulan() +
-    '<div class="grid ' + (g === 'bank' ? 'g4' : 'g3') + ' acc-grid">' + cards + '</div>' +
-    '<div class="grid g3" style="margin:16px 0"><div class="card"><div class="lbl">Saldo ' + GN[g] + '</div><div class="big gold">' + rp(x.bal) + '</div></div>' +
+    '<div class="grid g3" style="margin-bottom:16px"><div class="card"><div class="lbl">Saldo ' + GN[g] + '</div><div class="big gold">' + rp(x.bal) + '</div></div>' +
     '<div class="card"><div class="lbl">Uang masuk ' + GN[g] + '</div><div class="big inc">' + rp(x.i) + '</div></div>' +
     '<div class="card"><div class="lbl">Uang keluar ' + GN[g] + '</div><div class="big exp">' + rp(x.o) + '</div></div></div>' +
-    '<form id="tf" class="card" novalidate data-g="' + g + '"><div class="grid g2">' +
+    '<div class="grid ' + (g === 'tabungan' ? 'g4' : 'g3') + ' acc-grid" style="margin-bottom:16px">' + cards + '</div>' +
+    formTx(g, word, opts));
+}
+function formTx(g, word, opts) {
+  return '<form id="tf" class="card" novalidate data-g="' + g + '"><div class="grid g2">' +
     '<div><label for="amt">Uang (Rp)</label><input id="amt" inputmode="numeric" placeholder="0" autocomplete="off"><div class="err" data-e="amt"></div></div>' +
     '<div><label for="dt">Tanggal</label><input id="dt" type="date" value="' + today() + '"><div class="err" data-e="dt"></div></div>' +
     '<div><label for="note">Catatan</label><input id="note" maxlength="120" placeholder="mis. Tabungan bulanan"><div class="err" data-e="note"></div></div>' +
     '<div><label>Gambar / bukti (opsional)</label><div class="bukti"><label class="btn b-ghost" for="cam">&#128247; Ambil foto</label><label class="btn b-ghost" for="img">&#128444; Dari galeri</label></div><input class="vh" id="cam" type="file" accept="image/*" capture="environment"><input class="vh" id="img" type="file" accept="image/*"><div class="lbl" id="fname">Belum ada gambar</div><div class="err" data-e="img"></div></div>' +
     '<div><label for="acc">Pilih ' + word + '</label><select id="acc"><option value="">Pilih...</option>' + opts + '</select><div class="err" data-e="acc"></div></div></div>' +
-    '<div class="btns"><button type="button" class="btn b-in" data-act="save" data-k="in">Uang Masuk</button><button type="button" class="btn b-out" data-act="save" data-k="out">Uang Keluar</button></div></form>');
+    '<div class="btns"><button type="button" class="btn b-in" data-act="save" data-k="in">Uang Masuk</button><button type="button" class="btn b-out" data-act="save" data-k="out">Uang Keluar</button></div></form>';
 }
 function vPick() {
   const c = g => '<h3 style="margin:18px 0 10px">' + GN[g] + '</h3><div class="grid ' + (g === 'bank' ? 'g4' : 'g3') + ' acc-grid">' + ACC.filter(a => a.g === g).map(a => '<a class="card acc" href="#/history/' + a.id + '"><h3>' + a.n + '</h3><div class="lbl">Klik untuk membuka</div><div class="big">' + rp(st(a.id).bal) + '</div></a>').join('') + '</div>';
@@ -132,7 +150,7 @@ function tbl(id) {
 }
 function vHist(id) {
   const a = byId(id), s = st(id);
-  return shell('history', crumbs(['<a href="#/' + a.g + '">' + GN[a.g] + '</a>', 'Riwayat ' + a.n]),
+  return shell(a.g === 'tabungan' ? 'tabungan' : 'history', crumbs(['<a href="#/' + a.g + '">' + GN[a.g] + '</a>', 'Riwayat ' + a.n]),
     '<div class="hero"><h1>RIWAYAT TRANSAKSI ' + a.n.toUpperCase() + '</h1><button class="btn b-ghost" data-act="back">Kembali</button></div>' +
     '<div class="grid g3" style="margin-bottom:16px"><div class="card"><div class="lbl">Saldo ' + a.n + '</div><div class="big gold">' + rp(s.bal) + '</div></div><div class="card"><div class="lbl">Total uang masuk</div><div class="big inc">' + rp(s.i) + '</div></div><div class="card"><div class="lbl">Total uang keluar</div><div class="big exp">' + rp(s.o) + '</div></div></div>' +
     '<div class="hist"><aside class="card"><h3>' + a.n + '</h3><div class="big gold" style="margin-bottom:14px">' + rp(s.bal) + '</div>' +
@@ -142,39 +160,26 @@ function vHist(id) {
     '<section class="card tw" id="hbody">' + tbl(id) + '</section></div>');
 }
 function vSet() {
-  const rows = ACC.map(a => '<div><label for="i_' + a.id + '">Saldo awal ' + a.n + '</label><input id="i_' + a.id + '" data-init="' + a.id + '" inputmode="numeric" value="' + (DB.init[a.id] ? DB.init[a.id].toLocaleString('id-ID') : '') + '" placeholder="0"></div>').join('');
-  return shell('settings', crumbs(['Pengaturan']), '<h1>Pengaturan</h1><p class="sub">Atur logo dan saldo awal. Saldo akhir = saldo awal + total uang masuk - total uang keluar.</p>' + vLogoCard() + '<div class="card" style="margin-top:16px"><div class="grid g3">' + rows + '</div><div class="btns"><button class="btn b-gold" data-act="saveinit">Simpan saldo awal</button><button class="btn b-ghost" data-act="reset">Hapus semua data</button></div></div>');
+  return shell('settings', crumbs(['Pengaturan']), '<h1>Pengaturan</h1><p class="sub">Logo tampil di menu, halaman masuk, dan laporan PDF.</p>' +
+    '<div class="card" style="max-width:420px"><h3 style="margin-bottom:12px">Logo Aplikasi</h3>' + logo() +
+    '<label for="lfoto" style="margin-top:12px">Masukkan foto logo</label><input id="lfoto" type="file" accept="image/*">' +
+    (LOGO ? '<button type="button" class="btn b-ghost" style="margin-top:12px" data-act="lreset">Hapus logo</button>' : '') + '</div>' +
+    '<div class="card" style="margin-top:16px"><label for="nm">Nama aplikasi</label><input id="nm" maxlength="30" value="' + esc(nama()) + '">' +
+    '<h3 style="margin:18px 0 10px">Nominal awal</h3><div class="grid g3">' + ACC.map(a => '<div><label for="i_' + a.id + '">' + a.n + '</label><input id="i_' + a.id + '" data-init="' + a.id + '" inputmode="numeric" placeholder="0" value="' + (DB.init[a.id] ? DB.init[a.id].toLocaleString('id-ID') : '') + '"></div>').join('') + '</div>' +
+    '<button type="button" class="btn b-gold" style="margin-top:14px" data-act="saveinit">Simpan</button></div>');
 }
-
-/* ---------- logo: unggah foto / buat logo ---------- */
-function vLogoCard() {
-  const sw = ['#D6B878', '#F4F2ED', '#55B98A', '#D87878', '#343B45', '#20242B'].map(c => '<button type="button" class="sw" style="background:' + c + '" data-act="lbg" data-c="' + c + '" aria-label="Warna ' + c + '"></button>').join('');
-  const m = LG.mode, sel = (v, cur) => v === cur ? ' selected' : '';
-  return '<div class="card"><h3 style="margin-bottom:4px">Logo Aplikasi</h3><p class="lbl" style="margin-bottom:16px">Unggah foto atau buat logo sendiri. Logo tampil di menu, halaman masuk, dan laporan PDF.</p>' +
-    '<div class="lg"><div class="lg-pv"><canvas id="lcv" class="lcv" width="256" height="256" role="img" aria-label="Pratinjau logo"></canvas><div class="lbl" style="margin-top:8px">Pratinjau</div></div>' +
-    '<div><div class="btns" style="margin-bottom:14px"><button type="button" class="btn b-sm ' + (m === 'make' ? 'b-gold' : 'b-ghost') + '" data-act="lmode" data-m="make">Buat logo</button><button type="button" class="btn b-sm ' + (m === 'upload' ? 'b-gold' : 'b-ghost') + '" data-act="lmode" data-m="upload">Masukkan foto</button></div>' +
-    '<div id="lp-make"' + (m === 'make' ? '' : ' hidden') + '><div class="grid g2"><div><label for="lt">Teks logo (maks. 3 huruf)</label><input id="lt" data-lg="text" maxlength="3" value="' + esc(LG.text) + '" autocomplete="off"></div>' +
-    '<div><label for="lfo">Gaya huruf</label><select id="lfo" data-lg="font"><option value="Fraunces"' + sel('Fraunces', LG.font) + '>Elegan (serif)</option><option value="Manrope"' + sel('Manrope', LG.font) + '>Modern (sans)</option></select></div>' +
-    '<div><label for="lb">Warna latar</label><input id="lb" type="color" data-lg="bg" value="' + LG.bg + '" style="padding:3px;height:44px"><div class="sws">' + sw + '</div></div>' +
-    '<div><label for="lf2">Warna huruf</label><input id="lf2" type="color" data-lg="fg" value="' + LG.fg + '" style="padding:3px;height:44px"></div></div></div>' +
-    '<div id="lp-up"' + (m === 'upload' ? '' : ' hidden') + '><label for="lfile">Pilih foto / gambar logo</label><input id="lfile" type="file" accept="image/*"><div class="err" id="lerr"></div><p class="lbl">Bagian tengah foto akan dipotong persegi. Gambar persegi hasilnya paling pas.</p></div>' +
-    '<div style="margin-top:14px"><label for="ls">Bentuk</label><select id="ls" data-lg="shape" style="max-width:240px"><option value="circle"' + sel('circle', LG.shape) + '>Lingkaran</option><option value="round"' + sel('round', LG.shape) + '>Kotak sudut membulat</option><option value="square"' + sel('square', LG.shape) + '>Kotak</option></select></div>' +
-    '<div class="btns" style="margin-top:16px"><button type="button" class="btn b-gold" data-act="lsave">Simpan logo</button>' + (LOGO ? '<button type="button" class="btn b-ghost" data-act="lreset">Hapus logo</button>' : '') + '</div></div></div></div>';
-}
-function drawLogo() {
-  const c = $('#lcv'); if (!c) return; const x = c.getContext('2d'), S = 256; x.clearRect(0, 0, S, S); x.save(); x.beginPath();
-  if (LG.shape === 'circle') x.arc(S / 2, S / 2, S / 2, 0, 7); else if (LG.shape === 'round' && x.roundRect) x.roundRect(0, 0, S, S, 56); else x.rect(0, 0, S, S);
-  x.closePath(); x.clip();
-  if (LG.mode === 'upload') {
-    if (LG.im) { const m = Math.min(LG.im.width, LG.im.height); x.drawImage(LG.im, (LG.im.width - m) / 2, (LG.im.height - m) / 2, m, m, 0, 0, S, S); }
-    else { x.fillStyle = '#343B45'; x.fillRect(0, 0, S, S); x.fillStyle = '#A7ADB5'; x.font = '600 18px Manrope,sans-serif'; x.textAlign = 'center'; x.fillText('Pilih foto dulu', S / 2, S / 2 + 6); }
-  } else {
-    const t = (LG.text || '').trim().toUpperCase().slice(0, 3), fs = t.length > 2 ? 96 : t.length > 1 ? 120 : 150;
-    x.fillStyle = LG.bg; x.fillRect(0, 0, S, S); x.fillStyle = LG.fg; x.font = '700 ' + fs + 'px ' + LG.font + ',serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, S / 2, S / 2 + fs * .04);
-  }
-  x.restore();
-}
-function initLogo() { drawLogo(); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 40px Fraunces'), document.fonts.load('700 40px Manrope')]).then(drawLogo).catch(() => {}); }
+document.addEventListener('change', e => {
+  if (e.target.id !== 'lfoto') return; const f = e.target.files[0]; if (!f) return;
+  if (!/^image\//.test(f.type) || f.size > 10e6) return toast('Pilih gambar berukuran maksimal 10 MB.', 1);
+  const u = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    const c = document.createElement('canvas'), m = Math.min(im.width, im.height); c.width = c.height = 256;
+    c.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 256, 256);
+    URL.revokeObjectURL(u);
+    try { const d = c.toDataURL('image/png'); localStorage.setItem(LK, d); LOGO = d; render(); toast('Logo disimpan.'); } catch (err) { toast('Penyimpanan penuh.', 1); }
+  };
+  im.onerror = () => toast('Gambar tidak dapat dibaca.', 1); im.src = u;
+});
 
 /* ---------- router ---------- */
 function render() {
@@ -184,11 +189,11 @@ function render() {
   if (on && r === 'login') { location.hash = '#/dashboard'; return; }
   let h;
   if (r === 'login') h = vLogin();
-  else if (r === 'bank' || r === 'ewallet') h = vGroup(r);
+  else if (r === 'bank' || r === 'ewallet' || r === 'tabungan') h = vGroup(r);
   else if (r === 'history') h = x && byId(x) ? vHist(x) : vPick();
   else if (r === 'settings') h = vSet();
   else h = vDash();
-  app.innerHTML = h; document.title = 'Finance Management'; if (r === 'settings') initLogo();
+  app.innerHTML = h; document.title = nama();
 }
 addEventListener('hashchange', () => { prev = cur; cur = location.hash; F = {m:'', d:'', from:'', to:'', type:'all'}; closeM(); render(); scrollTo(0, 0); });
 
@@ -207,7 +212,7 @@ async function submitTx(k) {
   if (!amount) o.amt = 'Masukkan jumlah uang lebih dari 0.'; else if (amount > 1e13) o.amt = 'Jumlah terlalu besar.';
   if (!date || isNaN(new Date(date))) o.dt = 'Pilih tanggal transaksi.';
   if (!note) o.note = 'Catatan wajib diisi.';
-  const a = byId(acc); if (!a || a.g !== g) o.acc = 'Pilih ' + (g === 'bank' ? 'bank' : 'e-wallet') + '.';
+  const a = byId(acc); if (!a || a.g !== g) o.acc = 'Pilih ' + (g === 'bank' ? 'bank' : g === 'ewallet' ? 'e-wallet' : 'tabungan') + '.';
   if (!errs(f, o)) return toast('Periksa kembali data yang belum lengkap.', 1);
   busy = true; f.querySelectorAll('.btn').forEach(b => b.disabled = true);
   try {
@@ -227,7 +232,7 @@ function pdf(id) {
   const bef = ps ? DB.tx.filter(t => t.acc === id && t.date < ps) : [], start = b0 + sum(bef, 'in') - sum(bef, 'out'), I = sum(ro, 'in'), O = sum(ro, 'out');
   const per = (F.m ? namaBulan(F.m) + ' - ' : '') + (F.d ? dmy(F.d) : (F.from || F.to) ? (F.from ? dmy(F.from) : 'awal') + ' s/d ' + (F.to ? dmy(F.to) : 'sekarang') : F.m ? 'satu bulan' : 'Semua periode');
   const doc = new J.jsPDF({unit:'pt', format:'a4'});
-  doc.setFillColor(32, 36, 43); doc.rect(0, 0, 595, 90, 'F'); doc.setTextColor(214, 184, 120); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('FINANCE MANAGEMENT', 40, 42);
+  doc.setFillColor(32, 36, 43); doc.rect(0, 0, 595, 90, 'F'); doc.setTextColor(214, 184, 120); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text(nama().toUpperCase(), 40, 42);
   doc.setFontSize(11); doc.setTextColor(244, 242, 237); doc.text('Laporan Riwayat Transaksi ' + a.n, 40, 64);
   if (LOGO) { try { doc.addImage(LOGO, /^data:image\/png/.test(LOGO) ? 'PNG' : 'JPEG', 507, 21, 48, 48); } catch (e) {} }
   doc.setTextColor(40); doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
@@ -282,7 +287,7 @@ const acts = {
   editok: el => { const t = DB.tx.find(x => x.id == el.dataset.id), a = num($('#e_a').value), d = $('#e_d').value, n = $('#e_n').value.trim();
     if (!a || !d || !n) { $('#e_err').textContent = 'Jumlah, tanggal, dan catatan wajib diisi.'; return; }
     const old = {...t}; Object.assign(t, {amount: a, date: d, note: n, type: $('#e_t').value}); if (!save()) { Object.assign(t, old); return; } closeM(); toast('Transaksi diperbarui.'); render(); },
-  saveinit: () => { document.querySelectorAll('[data-init]').forEach(i => { DB.init[i.dataset.init] = num(i.value); }); if (save()) toast('Saldo awal tersimpan.'); },
+  saveinit: () => { try { localStorage.setItem(NK, $('#nm').value.trim()); } catch (e) {} document.querySelectorAll('[data-init]').forEach(i => { DB.init[i.dataset.init] = num(i.value); }); if (save()) toast('Saldo awal tersimpan.'); },
   reset: () => modal('<h3>Hapus semua data?</h3><p class="lbl" style="margin:8px 0 16px">Seluruh transaksi dan saldo awal akan dihapus permanen dari perangkat ini.</p><div class="btns"><button class="btn b-out" data-act="resetok">Hapus semua</button><button class="btn b-ghost" data-act="close">Batal</button></div>'),
   resetok: () => { DB = {init:{}, tx:[], seq:0}; save(); closeM(); toast('Semua data dihapus.'); render(); }
 };
@@ -319,6 +324,7 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'lf') return; e.preventDefault();
   const u = $('#u').value.trim(), p = $('#p').value;
   if (!errs(e.target, {...(u ? {} : {u: 'Username wajib diisi.'}), ...(p ? {} : {p: 'Password wajib diisi.'})})) return;
+  if (u !== DEMO.user || p !== DEMO.pass) return errs(e.target, {p: 'Username atau password salah.'});
   /* TODO: ganti dengan autentikasi server (PHP + MySQL). Saat ini sesi hanya bertanda lokal. */
   localStorage.setItem(SES, JSON.stringify({user: u})); location.hash = '#/dashboard'; render();
 });
