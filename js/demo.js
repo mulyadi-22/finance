@@ -1,2 +1,2 @@
-/* Akun demo. Ubah di sini. Bukan pengaman sungguhan. */
-const DEMO = {user: 'mulle', pass: 'win2030'};
+/* Username login. Sandi TIDAK ditulis di sini, sandi diperiksa oleh database. */
+const DEMO = {user: 'mulle'};

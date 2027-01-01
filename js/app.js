@@ -326,9 +326,9 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'lf') return; e.preventDefault();
   const u = $('#u').value.trim(), p = $('#p').value;
   if (!errs(e.target, {...(u ? {} : {u: 'Username wajib diisi.'}), ...(p ? {} : {p: 'Password wajib diisi.'})})) return;
-  if (u !== DEMO.user || p !== DEMO.pass) return errs(e.target, {p: 'Username atau password salah.'});
-  /* TODO: ganti dengan autentikasi server (PHP + MySQL). Saat ini sesi hanya bertanda lokal. */
-  localStorage.setItem(SES, JSON.stringify({user: u})); location.hash = '#/dashboard'; render();
+  if (u !== DEMO.user) return errs(e.target, {p: 'Username atau password salah.'});
+  masukDB(p).then(() => { localStorage.setItem(SES, JSON.stringify({user: u})); location.hash = '#/dashboard'; render(); tarik(); })
+    .catch(x => errs(document.getElementById('lf'), {p: x.salah ? 'Username atau password salah.' : 'Tidak bisa tersambung ke database. Cek internet.'}));
 });
 render();
 

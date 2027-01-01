@@ -9,7 +9,7 @@
     }
   }
   function jatuh() {
-    const kotak = [...document.querySelectorAll('main .card, .login .card')].filter(c => { const r = c.getBoundingClientRect(); return r.top > 60 && r.top < innerHeight - 40; });
+    const kotak = [...document.querySelectorAll('main .card:not(.total):not(.semangat), .login .card')].filter(c => { const r = c.getBoundingClientRect(); return r.top > 60 && r.top < innerHeight - 40; });
     if (document.hidden || !kotak.length) return;
     const r = kotak[Math.floor(Math.random() * kotak.length)].getBoundingClientRect();
     const x = r.left + 30 + Math.random() * Math.max(1, r.width - 60), y = r.top, m = buat('meteor', x, y);
