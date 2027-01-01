@@ -28,19 +28,24 @@ async function kirim() {
   if (ubah.length) await api('fm_transaksi', {method: 'POST', headers: {Prefer: 'resolution=merge-duplicates'}, body: '[' + ubah.map(id => sekarang[id]).join(',') + ']'});
   if (hapus.length) await api('fm_transaksi?id=in.(' + hapus.join(',') + ')', {method: 'DELETE'});
   const st = setelan(), js = JSON.stringify(st);
-  if (js !== base.set) await api('fm_pengaturan?id=eq.1', {method: 'PATCH', body: JSON.stringify({data: st})});
+  if (js !== base.set) { await api('fm_pengaturan?id=eq.1', {method: 'PATCH', body: JSON.stringify({data: st})}); dataSet = st; waktuSet = Date.now(); }
   localStorage.setItem(BASE, JSON.stringify({tx: sekarang, set: js}));
 }
 
+const halaman = async q => { const rows = []; for (let off = 0; ; off += 1000) { const r = await api(q + '&order=id&limit=1000&offset=' + off); rows.push(...r); if (r.length < 1000) return rows; } };
+let dataSet = null, waktuSet = 0;
 async function ambil() {
-  const rows = [];
-  for (let off = 0; ; off += 1000) { const r = await api('fm_transaksi?select=*&order=id&limit=1000&offset=' + off); rows.push(...r); if (r.length < 1000) break; }
-  const p = await api('fm_pengaturan?select=data&id=eq.1');
-  return {rows, data: (p[0] && p[0].data) || {}};
+  const rows = await halaman('fm_transaksi?select=id,acc,type,amount,date,note');
+  const img = new Map(DB.tx.map(t => [t.id, t.img || '']));
+  const baru = rows.filter(r => !img.has(r.id)).map(r => r.id);
+  for (let i = 0; i < baru.length; i += 50) (await api('fm_transaksi?select=id,img&id=in.(' + baru.slice(i, i + 50).join(',') + ')')).forEach(r => img.set(r.id, r.img || ''));
+  rows.forEach(r => { r.img = img.get(r.id) || ''; });
+  if (!dataSet || Date.now() - waktuSet > 30000) { const p = await api('fm_pengaturan?select=data&id=eq.1'); dataSet = (p[0] && p[0].data) || {}; waktuSet = Date.now(); }
+  return {rows, data: dataSet};
 }
 
 let antre = Promise.resolve(), gagal = false;
-const sibuk = () => !$('#modal').hidden || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) || !!($('#amt') && ($('#amt').value || $('#note').value));
+const sibuk = () => !$('#modal').hidden || (document.activeElement.id !== 'bln' && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) || !!($('#amt') && ($('#amt').value || $('#note').value));
 
 function tarik() {
   antre = antre.then(async () => {
@@ -83,5 +88,17 @@ document.addEventListener('change', e => { if (e.target.id === 'lfoto') setTimeo
 document.addEventListener('click', e => { if (e.target.closest('[data-act=lreset],[data-act=saveinit]')) setTimeout(tarik, 300); });
 addEventListener('online', tarik);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tarik(); });
-setInterval(() => { if (!document.hidden) tarik(); }, 20000);
+let jalan = false; // cek tiap 3 detik, tidak menumpuk saat internet lambat
+setInterval(() => { if (!document.hidden && !jalan) { jalan = true; tarik().finally(() => { jalan = false; }); } }, 3000);
 tarik();
+
+/* Posisi geser menu bawah tetap diingat, dan menu aktif selalu terlihat. */
+let geser = 0, halamanMenu = '';
+new MutationObserver(() => {
+  const n = document.querySelector('.tabs'), on = n && n.querySelector('a.on');
+  if (!n) return;
+  n.scrollLeft = geser;
+  if (on && halamanMenu !== location.hash) { halamanMenu = location.hash; n.scrollLeft = on.offsetLeft - (n.clientWidth - on.offsetWidth) / 2; geser = n.scrollLeft; }
+  n.onscroll = () => { geser = n.scrollLeft; };
+}).observe($('#app'), {childList: true});
+render();

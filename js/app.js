@@ -74,7 +74,7 @@ function vLogin() {
 }
 function vDash() {
   const b = grp('bank'), e = grp('ewallet');
-  const last = DB.tx.filter(t => byId(t.acc).g !== 'tabungan').sort((a, c) => c.date.localeCompare(a.date) || c.id - a.id).slice(0, 5);
+  const last = DB.tx.filter(t => byId(t.acc).g !== 'tabungan' && t.date.startsWith(bulan())).sort((a, c) => c.date.localeCompare(a.date) || c.id - a.id).slice(0, 5);
   const box = (g, ic, x) => '<div class="card box box-' + g + '"><a href="#/' + g + '" style="display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;margin-bottom:12px"><span class="gold">' + ic + '</span><h2 style="margin:0">' + GN[g] + '</h2></a>' +
     '<div class="lbl">Saldo</div><div class="big gold">' + rp(x.bal) + '</div>' +
     '<div class="lbl" style="margin-top:12px">Uang masuk</div><div class="big inc">' + rp(x.i) + '</div>' +
@@ -87,7 +87,7 @@ function vDash() {
     '<div class="card total" style="margin-bottom:16px;text-align:center"><div class="lbl">Total saldo (Bank + E-Wallet)</div><div class="big">' + rp(b.bal + e.bal) + '</div></div>' +
     '<a class="card box-tabungan" href="#/tabungan" style="display:block;margin-bottom:16px;color:inherit;text-decoration:none"><div class="lbl">Tabungan (Bank Jago), terpisah dari total saldo</div><div class="big">' + rp(grp('tabungan').bal) + '</div></a>' +
     '<div class="grid g2" style="margin-bottom:16px">' + box('bank', icoBank, b) + box('ewallet', icoWal, e) + '</div>' +
-    '<div class="card"><h3 style="margin-bottom:10px">Transaksi terbaru</h3>' + (last.length ? last.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">' + emptySvg + '<br>Belum ada transaksi.</div>') + '</div>');
+    '<div class="card"><h3 style="margin-bottom:10px">Transaksi terbaru - ' + namaBulan(bulan()) + '</h3>' + (last.length ? last.map(t => '<a href="#/history/' + t.acc + '" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none"><span>' + esc(t.note) + '<br><span class="lbl">' + byId(t.acc).n + ' - ' + dmy(t.date) + '</span></span><b class="' + (t.type === 'in' ? 'inc' : 'exp') + '">' + (t.type === 'in' ? '+ ' : '- ') + rp(t.amount) + '</b></a>').join('') : '<div class="empty">' + emptySvg + '<br>Belum ada transaksi di bulan ini.</div>') + '</div>');
 }
 function chart(g) {
   const k = bulan(), m = [1, 8, 15, 22].map(() => ({in: 0, out: 0}));
